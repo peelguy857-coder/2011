@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The 2011 Jupiter Incident</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tape.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" aria-label="Camera feed of the Odyssey 9 launch pad"></canvas>
+  <div id="mask" hidden aria-hidden="true"></div>
+
+  <!-- camcorder on-screen display -->
+  <div id="osd" aria-hidden="true">
+    <div class="osd tl"><span id="osd-mode"><i class="dot"></i>REC</span><span id="osd-cam">CAM 1 · FIELD TRACKER</span></div>
+    <div class="osd tr"><span id="osd-count">T-00:01:00</span><span id="osd-state">COUNT STOPPED</span><span id="osd-window">WINDOW CLOSES 12:30 PM</span></div>
+    <div class="osd bl"><span id="osd-date">AUG. 5 2011</span><span id="osd-time">10:50:00 AM</span></div>
+    <div class="osd br"><span id="osd-speed">SP</span><span id="osd-counter">0:00:00</span></div>
+  </div>
+  <p id="who" aria-hidden="true"></p>
+  <div id="way" hidden aria-hidden="true"><i></i><span></span></div>
+  <div id="stickzone" hidden aria-hidden="true"><div id="stick"><i id="knob"></i></div></div>
+
+  <!-- launch commit criteria and weather radar -->
+  <section id="board" class="panel" aria-label="Launch commit criteria">
+    <header><h2>Launch commit criteria</h2><span id="range" class="chip nogo">RANGE RED</span></header>
+    <table id="lcc"><tbody></tbody></table>
+    <p id="forecast"></p>
+  </section>
+  <aside id="scope" class="panel" aria-label="Weather radar">
+    <canvas id="radar" width="220" height="220" aria-label="Weather radar, 20 nautical mile range"></canvas>
+    <p id="radar-note">WX RADAR · 20 NMI<br>RINGS 5 / 10 / 20 · PAD AT CENTRE</p>
+  </aside>
+
+  <!-- ascent instruments -->
+  <section id="flight" class="panel" hidden aria-label="Flight instruments">
+    <header><h2>Odyssey 9 ascent</h2><span id="stage-chip" class="chip">STAGE 1</span></header>
+    <dl id="telem">
+      <div><dt>ALT</dt><dd id="t-alt">0.0 km</dd></div>
+      <div><dt>VEL</dt><dd id="t-vel">0 m/s</dd></div>
+      <div><dt>RANGE</dt><dd id="t-rng">0.0 km</dd></div>
+      <div><dt>MACH</dt><dd id="t-mach">0.00</dd></div>
+      <div><dt>Q</dt><dd id="t-q">0.0 kPa</dd></div>
+      <div><dt>ACCEL</dt><dd id="t-g">1.0 g</dd></div>
+    </dl>
+    <div class="ballwrap">
+      <canvas id="ball" width="180" height="180" aria-label="Wind load indicator"></canvas>
+      <div class="ballnote"><b id="t-load">LOAD 0%</b><span>Keep the dot inside the ring. The stick pulls the dot the way you push it.</span></div>
+    </div>
+    <div class="bars">
+      <label>BOOSTERS<span class="bar"><i id="b-srb"></i></span></label>
+      <label>CORE<span class="bar"><i id="b-core"></i></span></label>
+      <label>STAGE 2<span class="bar"><i id="b-s2"></i></span></label>
+    </div>
+    <p id="next-event">NEXT · TOWER CLEAR</p>
+  </section>
+
+
+  <!-- burn alignment, used aboard the ship -->
+  <section id="align" class="panel" hidden aria-label="Burn alignment">
+    <header><h2 id="align-title">Capture burn</h2><span id="align-chip" class="chip">HOLD</span></header>
+    <div class="ballwrap">
+      <canvas id="align-ball" width="180" height="180" aria-label="Alignment indicator"></canvas>
+      <div class="ballnote"><b id="align-dv">DV 0 m/s</b><span id="align-note">Keep the dot inside the ring. The stick pulls the dot the way you push it.</span></div>
+    </div>
+    <div class="bars"><label><span id="align-barname">BURN</span><span class="bar"><i id="align-bar"></i></span></label></div>
+  </section>
+
+  <button id="sce" class="btn alarm" type="button" hidden>SCE TO AUX <kbd>X</kbd></button>
+
+  <div id="dock">
+  <div id="captions" aria-live="polite"></div>
+  <p id="hint" hidden></p>
+  <nav id="controls" aria-label="Controls">
+    <button id="btn-use" class="btn primary" type="button" hidden>Use <kbd>E</kbd></button>
+    <button id="btn-up" class="btn" type="button" hidden>Up <kbd>R</kbd></button>
+    <button id="btn-down" class="btn" type="button" hidden>Down <kbd>F</kbd></button>
+    <button id="btn-skip" class="btn" type="button" hidden>Skip to your seat</button>
+    <button id="btn-count" class="btn primary" type="button">Start countdown <kbd>Space</kbd></button>
+    <button id="btn-ff" class="btn" type="button" aria-pressed="false">Fast-forward tape <kbd>F</kbd></button>
+    <button id="btn-warp" class="btn" type="button" hidden aria-pressed="true">Tape cuts on <kbd>T</kbd></button>
+    <span class="cams" id="shipcams" role="group" aria-label="Ship cameras" hidden>
+      <button id="btn-prev" class="btn sm" type="button">◀ Camera</button>
+      <button id="btn-next" class="btn sm" type="button">Camera ▶</button>
+    </span>
+    <span class="cams" id="padcams" role="group" aria-label="View">
+      <button id="cam-you" class="btn sm" type="button">You</button>
+      <button id="cam-auto" class="btn sm on" type="button">Auto</button>
+      <button id="cam-1" class="btn sm" type="button">1<span class="nm"> Field</span></button>
+      <button id="cam-2" class="btn sm" type="button">2<span class="nm"> Pad</span></button>
+      <button id="cam-3" class="btn sm" type="button">3<span class="nm"> Tower</span></button>
+      <button id="cam-4" class="btn sm" type="button">4<span class="nm"> Rocket</span></button>
+      <button id="cam-5" class="btn sm" type="button">5<span class="nm"> Apron</span></button>
+    </span>
+    <button id="btn-wx" class="btn sm" type="button">Weather board</button>
+    <button id="btn-sound" class="btn sm" type="button" aria-pressed="true">Sound on</button>
+  </nav>
+  </div>
+
+  <!-- tape label: shown before play -->
+  <section id="title" class="card">
+    <div class="label">
+      <p class="agency">Orbital Survey Administration · Flight Records</p>
+      <h1>Odyssey 9</h1>
+      <p class="sub" id="tape-sub">Tape 1 of 5 · Launch day</p>
+      <dl>
+        <div><dt>Date</dt><dd id="tape-date">5 Aug 2011</dd></div>
+        <div><dt>Site</dt><dd id="tape-site">Launch Complex 9</dd></div>
+        <div><dt>Feeds</dt><dd id="tape-feeds">Cameras 1 to 5</dd></div>
+        <div><dt>Status</dt><dd>Recovered</dd></div>
+      </dl>
+      <span class="stamp">Do not duplicate</span>
+    </div>
+    <div class="brief">
+      <p id="brief-text">Pick who you are. Walk out to Odyssey 9, wait out the storm, then fly her to orbit.</p>
+      <div id="crew" class="crew" role="radiogroup" aria-label="Your crew member"></div>
+      <p id="crew-bio" class="bio"></p>
+      <ul class="help-keys" id="help-keys"></ul>
+      <ul class="help-touch" id="help-touch"></ul>
+      <div class="row">
+        <button id="play" class="btn primary big" type="button" disabled>Loading tape…</button>
+        <label class="sel" for="tape">Tape
+          <select id="tape">
+            <option value="1" selected>1 · Launch day</option>
+            <option value="2">2 · The cruise</option>
+            <option value="3">3 · Jupiter arrival</option>
+            <option value="4">4 · The Keys</option>
+            <option value="5">5 · The pod</option>
+            <option value="6">6 · Splashdown</option>
+          </select>
+        </label>
+        <label class="sel" for="quality">Picture
+          <select id="quality">
+            <option value="auto" selected>Auto</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <p class="fine">A fan-made parody of an internet meme. None of it happened. The streamers named are not involved and have not endorsed it.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- end of tape -->
+  <section id="end" class="card" hidden>
+    <div class="label">
+      <p class="agency">Orbital Survey Administration · Flight Records</p>
+      <h1 id="end-title">Tape ends</h1>
+      <p class="sub" id="end-sub"></p>
+      <dl id="end-stats"></dl>
+      <span class="stamp" id="end-stamp">Do not duplicate</span>
+    </div>
+    <div class="brief">
+      <p id="end-text"></p>
+      <div class="row">
+        <button id="again" class="btn primary big" type="button">Rewind the tape</button>
+        <button id="next-tape" class="btn big" type="button" hidden>Play tape 2</button>
+      </div>
+      <p class="fine" id="end-next"></p>
+    </div>
+  </section>
+
+  <p id="fatal" hidden></p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/noise.js"></script>
+<script src="js/flight.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/env.js"></script>
+<script src="js/post.js"></script>
+<script src="js/rocket.js"></script>
+<script src="js/pad.js"></script>
+<script src="js/crew.js"></script>
+<script src="js/board.js"></script>
+<script src="js/space.js"></script>
+<script src="js/ship.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/keys.js"></script>
+<script src="js/tape3.js"></script>
+<script src="js/tape4.js"></script>
+<script src="js/tape5.js"></script>
+<script src="js/tape6.js"></script>
+<script src="js/tape2.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
